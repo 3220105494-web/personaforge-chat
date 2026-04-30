@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>PersonaForge - AI 角色聊天</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --pink: #FF6B9D; --pink-light: #FFB6C1; --pink-bg: #FFF0F5;
+  --green: #07c160; --bg: #ededed; --white: #fff; --text: #191919;
+  --gray: #999; --gray-light: #e0e0e0; --sidebar: #2e3238;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+body {
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg); height: 100vh; overflow: hidden; color: var(--text);
+}
+
+/* Auth Page */
+#authPage {
+  display: flex; align-items: center; justify-content: center;
+  height: 100vh; background: linear-gradient(135deg, #FFF0F5, #FFE4EC, #FFF0F5);
+  background-size: 200% 200%; animation: bgShift 8s ease infinite;
+}
+@keyframes bgShift { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+.auth-card {
+  background: var(--white); border-radius: 24px; padding: 40px 32px;
+  width: 380px; max-width: 90vw; box-shadow: 0 8px 32px rgba(255,107,157,0.15);
+  text-align: center;
+}
+.auth-card h1 { font-size: 28px; background: linear-gradient(135deg, #FF6B9D, #FFB6C1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 6px; }
+.auth-card .sub { font-size: 13px; color: var(--gray); margin-bottom: 24px; letter-spacing: 2px; }
+.auth-card input {
+  width: 100%; padding: 12px 16px; border: 2px solid #eee; border-radius: 12px;
+  font-size: 15px; margin-bottom: 12px; outline: none; transition: border 0.3s;
+}
+.auth-card input:focus { border-color: var(--pink-light); }
+.auth-card .btn {
+  width: 100%; padding: 13px; border: none; border-radius: 12px;
+  font-size: 16px; cursor: pointer; font-weight: 600; letter-spacing: 1px;
+  transition: all 0.3s; margin-top: 4px;
+}
+.btn-primary { background: linear-gradient(135deg, #FF6B9D, #FF8FAB); color: #fff; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(255,107,157,0.3); }
+.btn-ghost { background: transparent; color: var(--pink); font-size: 14px; margin-top: 8px; }
+.auth-error { color: #e74c3c; font-size: 13px; margin-top: 8px; min-height: 20px; }
+
+/* Main App */
+#appPage { display: none; width: 100vw; height: 100vh; }
+#appPage.show { display: flex; }
+
+/* Sidebar */
+#sidebar {
+  width: 280px; min-width: 280px; background: var(--sidebar); color: #fff;
+  display: flex; flex-direction: column; height: 100vh;
+}
+.sidebar-header {
+  padding: 14px 16px 12px; font-size: 16px; font-weight: 600;
+  border-bottom: 1px solid #3a3f48; display: flex; justify-content: space-between; align-items: center;
+}
+.sidebar-header .badge { font-size: 11px; background: var(--green); color: #fff; padding: 2px 8px; border-radius: 10px; }
+#contactList { flex: 1; overflow-y: auto; padding: 4px 0; }
+#contactList::-webkit-scrollbar { width: 4px; }
+#contactList::-webkit-scrollbar-thumb { background: #555; border-radius: 2px; }
+.contact-item {
+  display: flex; align-items: center; padding: 12px 16px; cursor: pointer;
+  transition: background 0.15s; gap: 12px;
+}
+.contact-item:hover { background: #3a3f48; }
+.contact-item.active { background: #454c59; }
+.contact-item .c-avatar {
+  width: 42px; height: 42px; border-radius: 10px; flex-shrink: 0; overflow: hidden; background: #555;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff;
+}
+.contact-item .c-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.contact-item .c-info { flex: 1; min-width: 0; }
+.contact-item .c-name { font-size: 15px; font-weight: 500; }
+.contact-item .c-preview { font-size: 12px; color: #999; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#btnNewContact { margin: 8px 12px; padding: 10px; border: none; border-radius: 8px; background: var(--green); color: #fff; font-size: 14px; cursor: pointer; font-weight: 500; }
+#btnNewContact:hover { background: #06ad56; }
+.sidebar-user {
+  padding: 12px 16px; border-top: 1px solid #3a3f48; display: flex;
+  align-items: center; gap: 10px; cursor: pointer;
+}
+.sidebar-user:hover { background: #3a3f48; }
+.sidebar-user .u-avatar {
+  width: 36px; height: 36px; border-radius: 8px; overflow: hidden; background: #555; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.sidebar-user .u-name { font-size: 14px; color: #ccc; }
+.sidebar-user .u-hint { font-size: 11px; color: #888; margin-top: 1px; }
+
+/* Main Chat */
+#mainArea { flex: 1; display: flex; flex-direction: column; height: 100vh; background: #f7f7f7; min-width: 0; }
+#chatHeader { display: flex; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e8e8e8; gap: 10px; flex-shrink: 0; }
+#chatHeader .h-avatar { width: 38px; height: 38px; border-radius: 10px; overflow: hidden; background: #eee; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+#chatHeader .h-avatar img { width: 100%; height: 100%; object-fit: cover; }
+#chatHeader .h-info { flex: 1; min-width: 0; }
+#chatHeader .h-name { font-size: 16px; font-weight: 600; }
+#chatHeader .h-status { font-size: 12px; color: var(--gray); margin-top: 1px; transition: color 0.3s; }
+#chatHeader .h-status.typing { color: var(--green); }
+#chatHeader .h-actions { display: flex; gap: 6px; flex-shrink: 0; position: relative; }
+.h-btn { padding: 6px 12px; border: 1px solid var(--gray-light); border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; color: #666; transition: all 0.15s; }
+.h-btn:hover { background: #f0f0f0; }
+
+#messages { flex: 1; overflow-y: auto; padding: 16px 14px; scroll-behavior: smooth; }
+#messages::-webkit-scrollbar { width: 4px; }
+#messages::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+.msg { display: flex; margin-bottom: 14px; align-items: flex-end; animation: msgIn 0.35s ease-out; }
+@keyframes msgIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.msg.theirs { justify-content: flex-start; }
+.msg.mine { justify-content: flex-end; }
+.msg .m-avatar { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; overflow: hidden; background: #eee; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.msg .m-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.msg.theirs .m-avatar { margin-right: 8px; }
+.msg.mine .m-avatar { margin-left: 8px; order: 1; }
+.msg .bubble {
+  max-width: 72%; padding: 10px 14px; border-radius: 14px;
+  font-size: 15px; line-height: 1.6; word-break: break-word; position: relative;
+}
+.msg.theirs .bubble { background: #fff; color: #191919; border-top-left-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.msg.mine .bubble { background: #95ec69; color: #191919; border-top-right-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.msg .bubble .btime { font-size: 10px; color: #bbb; margin-top: 4px; text-align: right; }
+.msg .bubble .sticker-img { max-width: 120px; max-height: 120px; border-radius: 8px; display: block; }
+.msg .bubble .quoted {
+  background: rgba(0,0,0,0.05); padding: 6px 10px; border-radius: 6px;
+  font-size: 12px; color: #888; margin-bottom: 6px; border-left: 3px solid #ccc;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+}
+.read-receipt { font-size: 10px; color: #bbb; text-align: right; margin-top: -8px; margin-bottom: 8px; padding-right: 4px; }
+.sys-msg { text-align: center; margin: 16px 0; font-size: 12px; color: #999; }
+.sys-msg span { background: #f0f0f0; padding: 4px 12px; border-radius: 4px; }
+
+/* Typing dots */
+.typing-dots { display: inline-flex; gap: 3px; align-items: center; padding: 2px 0; }
+.typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: #bbb; animation: dotBounce 1.4s infinite; }
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-4px)} }
+
+/* Input */
+#inputArea { border-top: 1px solid #e8e8e8; padding: 8px 12px; background: #fff; flex-shrink: 0; }
+#inputArea.hidden { display: none; }
+.input-row { display: flex; gap: 8px; align-items: flex-end; }
+.input-row textarea {
+  flex: 1; border: none; border-radius: 10px; padding: 10px 12px;
+  font-size: 15px; font-family: inherit; resize: none; outline: none;
+  background: #f7f7f7; max-height: 100px; line-height: 1.5;
+}
+.input-row .send-btn {
+  padding: 9px 16px; background: var(--green); color: #fff; border: none; border-radius: 10px;
+  font-size: 15px; cursor: pointer; font-weight: 500; white-space: nowrap; transition: all 0.15s;
+}
+.input-row .send-btn:hover { background: #06ad56; }
+.input-row .send-btn:disabled { background: #ccc; cursor: not-allowed; }
+.sticker-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: #666; padding: 6px 2px; }
+/* Sticker panel */
+#stickerPanel { display: none; padding: 8px; border-top: 1px solid #eee; background: #f7f7f7; flex-wrap: wrap; gap: 6px; max-height: 200px; overflow-y: auto; }
+#stickerPanel.show { display: flex; }
+.sticker-item { width: 52px; height: 52px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 28px; transition: background 0.15s; overflow: hidden; }
+.sticker-item:hover { background: #e8e8e8; }
+.sticker-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.sticker-item.add { border: 2px dashed #ccc; font-size: 18px; color: #999; }
+
+/* Empty state */
+#emptyState { flex: 1; display: flex; align-items: center; justify-content: center; color: #ccc; font-size: 16px; flex-direction: column; gap: 8px; }
+#emptyState .empty-icon { font-size: 48px; }
+
+/* Modals */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+.modal-overlay.show { display: flex; }
+.modal-box { background: #fff; border-radius: 16px; padding: 24px; width: 480px; max-width: 90vw; max-height: 80vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.15); }
+.modal-box h2 { font-size: 18px; margin-bottom: 16px; }
+.modal-box label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; margin-top: 12px; }
+.modal-box label:first-of-type { margin-top: 0; }
+.modal-box input[type="text"], .modal-box textarea, .modal-box input[type="file"], .modal-box input[type="password"] {
+  width: 100%; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 14px; font-family: inherit; outline: none;
+}
+.modal-box input:focus, .modal-box textarea:focus { border-color: var(--green); }
+.modal-box textarea { min-height: 80px; resize: vertical; }
+.file-drop { border: 2px dashed #e0e0e0; border-radius: 8px; padding: 16px; text-align: center; color: #999; cursor: pointer; transition: all 0.15s; margin-top: 4px; font-size: 13px; }
+.file-drop:hover { border-color: var(--green); color: var(--green); }
+.file-drop.has { border-color: var(--green); background: #f0fdf4; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+.modal-actions button { padding: 8px 20px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
+.btn-primary-modal { background: var(--green); color: #fff; }
+.btn-secondary-modal { background: #f0f0f0; color: #666; }
+
+/* Import menu dropdown */
+.import-menu { display: none; position: absolute; top: 100%; right: 0; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); z-index: 100; min-width: 160px; overflow: hidden; margin-top: 4px; }
+.import-menu.show { display: block; }
+.import-menu .im-item { padding: 10px 14px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.import-menu .im-item:hover { background: #f5f5f5; }
+
+/* Settings */
+.settings-section { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #eee; }
+.settings-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.settings-section h3 { font-size: 15px; margin-bottom: 8px; color: #333; }
+
+/* Toast */
+#toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 24px; border-radius: 20px; font-size: 14px; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#toast.show { opacity: 1; }
+
+/* Responsive */
+@media (max-width: 700px) {
+  #sidebar { width: 100%; min-width: 100%; position: absolute; z-index: 10; transition: transform 0.3s; }
+  #sidebar.hidden-mobile { transform: translateX(-100%); }
+  #mainArea { width: 100%; }
+  #chatHeader .h-btn { font-size: 11px; padding: 5px 8px; }
+  .msg .bubble { max-width: 85%; font-size: 14px; }
+  #mobileBack { display: flex !important; }
+}
+#mobileBack { display: none; align-items: center; gap: 4px; padding: 6px 8px; border: none; background: none; font-size: 18px; cursor: pointer; color: #666; margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Auth Page -->
+<div id="authPage">
+  <div class="auth-card">
+    <h1>💕 PersonaForge</h1>
+    <div class="sub">AI 角色聊天 · 让 TA 像真人一样</div>
+    <input type="email" id="authEmail" placeholder="邮箱地址">
+    <input type="password" id="authPassword" placeholder="密码">
+    <button class="btn btn-primary" id="authBtn" onclick="handleAuth()">登 录</button>
+    <button class="btn btn-ghost" id="authToggle" onclick="toggleAuthMode()">还没有账号？注册一个</button>
+    <div class="auth-error" id="authError"></div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="appPage">
+  <div id="sidebar">
+    <div class="sidebar-header">联系人 <span class="badge" id="contactCount">0</span></div>
+    <div id="contactList"></div>
+    <button id="btnNewContact" onclick="openCreateChar()">+ 新建角色</button>
+    <div class="sidebar-user" onclick="openSettings()">
+      <div class="u-avatar" id="sidebarUserAvatar">👤</div>
+      <div><div class="u-name" id="sidebarUserName">我</div><div class="u-hint">设置 · 退出</div></div>
+    </div>
+  </div>
+  <div id="mainArea">
+    <div id="chatHeader" style="display:none">
+      <button id="mobileBack" onclick="showSidebar()">←</button>
+      <div class="h-avatar" id="hAvatar">😊</div>
+      <div class="h-info">
+        <div class="h-name" id="hName"></div>
+        <div class="h-status" id="hStatus">在线</div>
+      </div>
+      <div class="h-actions" style="position:relative">
+        <button class="h-btn" id="btnImport" onclick="toggleImportMenu()">导入 ▾</button>
+        <div class="import-menu" id="importMenu">
+          <div class="im-item" onclick="showImport('persona')">📄 导入人设</div>
+          <div class="im-item" onclick="showImport('history')">💬 导入聊天记录</div>
+          <div class="im-item" onclick="showImport('avatar')">🖼 导入头像</div>
+        </div>
+      </div>
+    </div>
+    <div id="messages"></div>
+    <div id="emptyState"><div class="empty-icon">💕</div><div>选择联系人开始聊天</div></div>
+    <div id="inputArea" class="hidden">
+      <div id="stickerPanel"></div>
+      <div class="input-row">
+        <button class="sticker-btn" id="stickerToggle" onclick="toggleStickerPanel()">😊</button>
+        <textarea id="msgInput" rows="1" placeholder="说点什么..." maxlength="500"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendQueuedMessage()">发送</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Character Modal -->
+<div class="modal-overlay" id="modalCreate">
+  <div class="modal-box">
+    <h2>✨ 创建新角色</h2>
+    <label>角色名称 *</label><input type="text" id="ncName" placeholder="e.g. 小美" maxlength="20">
+    <label>角色描述</label><input type="text" id="ncDesc" placeholder="例如：大二学生，设计专业，活泼可爱" maxlength="100">
+    <label>人设文件（.md / .txt）</label>
+    <div class="file-drop" id="ncPersonaDrop" onclick="document.getElementById('ncPersonaFile').click()">点击选择人设文件</div>
+    <input type="file" id="ncPersonaFile" accept=".md,.txt" style="display:none" onchange="onFileDrop(event,'ncPersonaDrop')">
+    <label>聊天记录文件（.txt / .json）</label>
+    <div class="file-drop" id="ncHistoryDrop" onclick="document.getElementById('ncHistoryFile').click()">点击选择聊天记录文件</div>
+    <input type="file" id="ncHistoryFile" accept=".txt,.json" style="display:none" onchange="onFileDrop(event,'ncHistoryDrop')">
+    <div class="modal-actions">
+      <button class="btn-secondary-modal" onclick="closeModal('modalCreate')">取消</button>
+      <button class="btn-primary-modal" id="ncCreateBtn" onclick="createCharacter()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay" id="modalImport">
+  <div class="modal-box">
+    <h2 id="importTitle">导入</h2>
+    <p style="font-size:12px;color:#999;margin-bottom:8px" id="importHint"></p>
+    <div class="file-drop" id="importDrop" onclick="document.getElementById('importFileInput').click()">点击选择文件</div>
+    <input type="file" id="importFileInput" style="display:none" onchange="onImportFilePicked()">
+    <div id="importStatus" style="display:none;margin-top:8px;padding:8px;background:#f7f7f7;border-radius:6px;font-size:12px;color:#666;"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary-modal" onclick="closeModal('modalImport')">取消</button>
+      <button class="btn-primary-modal" id="importConfirmBtn" onclick="confirmImport()" style="display:none">导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="modalSettings">
+  <div class="modal-box">
+    <h2>⚙️ 设置</h2>
+    <div class="settings-section">
+      <h3>DeepSeek API Key</h3>
+      <input type="password" id="settingsApiKey" placeholder="sk-...">
+      <div style="font-size:12px;color:#999;margin-top:4px">用于 AI 对话，所有用户共用此 Key</div>
+    </div>
+    <div class="settings-section">
+      <h3>管理表情包</h3>
+      <input type="file" id="stickerUpload" accept="image/*" multiple style="margin-top:4px">
+      <div style="font-size:12px;color:#999;margin-top:4px">上传后可在聊天中发送图片表情</div>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between">
+      <button class="btn-secondary-modal" onclick="signOut()" style="color:#e74c3c">退出登录</button>
+      <div>
+        <button class="btn-secondary-modal" onclick="closeModal('modalSettings')">取消</button>
+        <button class="btn-primary-modal" onclick="saveSettings()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" type="module">
+</script>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// ===== SUPABASE CONFIG =====
+// ⚠️ 替换为你的 Supabase 配置
+const SUPABASE_URL = 'https://bgaemwjfsomnmnlyjhua.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Uzx4tIDrZ_99u5yciUnWcA_RXD9w1MX';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ===== STATE =====
+let currentUser = null;
+let characters = [];
+let activeCharSlug = null;
+let activeCharData = null;
+let messageCache = [];
+let messageQueue = [];       // 用户连续发送的消息队列
+let aiReplyQueue = [];       // AI 要拆分发送的消息队列
+let isProcessingReply = false;
+let readTimeout = null;
+let replyTimeout = null;
+let proactiveTimer = null;
+let userMessageCount = 0;
+let conversationBuffer = [];
+let isExtracting = false;
+let currentImportAction = '';
+let currentImportFile = null;
+let customStickers = [];
+
+// Life engine state
+let lifeEngineState = null;
+let lifeEngineTimer = null;
+
+// ===== DOM HELPERS =====
+const $ = id => document.getElementById(id);
+function el(sel) { return document.querySelector(sel); }
+
+// ===== AUTH =====
+let authMode = 'login'; // 'login' | 'register'
+
+window.toggleAuthMode = function() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  $('authBtn').textContent = authMode === 'login' ? '登 录' : '注 册';
+  $('authToggle').textContent = authMode === 'login' ? '还没有账号？注册一个' : '已有账号？去登录';
+  $('authError').textContent = '';
+};
+
+window.handleAuth = async function() {
+  const email = $('authEmail').value.trim();
+  const password = $('authPassword').value;
+  $('authError').textContent = '';
+  if (!email || !password) { $('authError').textContent = '请填写邮箱和密码'; return; }
+  try {
+    if (authMode === 'register') {
+      const { error } = await supabase.auth.signUp({ email, password });
+      if (error) throw error;
+      toast('注册成功！请查看邮箱确认（如果开启了邮箱验证）');
+      // Auto login after register
+      const { error: loginErr } = await supabase.auth.signInWithPassword({ email, password });
+      if (loginErr) throw loginErr;
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+  } catch (e) {
+    $('authError').textContent = e.message.includes('Invalid login') ? '邮箱或密码错误' :
+      e.message.includes('weak') ? '密码至少6位' :
+      e.message.includes('already registered') ? '该邮箱已注册，请直接登录' :
+      e.message.includes('not confirmed') ? '请先检查邮箱确认链接' : e.message;
+  }
+};
+
+window.signOut = async function() {
+  await supabase.auth.signOut();
+  closeModal('modalSettings');
+};
+
+// ===== TOAST =====
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ===== MODALS =====
+window.openModal = id => $(id).classList.add('show');
+window.closeModal = id => $(id).classList.remove('show');
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) closeModal(el.id); });
+});
+
+// ===== FILE DROP UI =====
+window.onFileDrop = function(e, dropId) {
+  const f = e.target.files[0];
+  if (f) { $(dropId).textContent = '✅ ' + f.name; $(dropId).classList.add('has'); }
+};
+
+// ===== CHARACTERS =====
+window.openCreateChar = function() {
+  $('ncName').value = ''; $('ncDesc').value = '';
+  $('ncPersonaFile').value = ''; $('ncHistoryFile').value = '';
+  $('ncPersonaDrop').textContent = '点击选择人设文件'; $('ncPersonaDrop').classList.remove('has');
+  $('ncHistoryDrop').textContent = '点击选择聊天记录文件'; $('ncHistoryDrop').classList.remove('has');
+  openModal('modalCreate');
+};
+
+window.createCharacter = async function() {
+  const name = $('ncName').value.trim();
+  if (!name) { toast('请输入角色名称'); return; }
+  const btn = $('ncCreateBtn'); btn.textContent = '创建中...'; btn.disabled = true;
+  try {
+    const slug = name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'char-' + Date.now();
+    const charData = {
+      name, slug, description: $('ncDesc').value.trim(),
+      persona_text: '', memories_text: '', version: 'v1',
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      owner_uid: currentUser.id
+    };
+    const { error } = await supabase.from('characters').insert(charData);
+    if (error) throw error;
+
+    // Import persona file
+    const pFile = $('ncPersonaFile').files[0];
+    if (pFile) {
+      const text = await pFile.text();
+      await supabase.from('characters').update({ persona_text: text }).eq('slug', slug);
+    }
+    // Import history file
+    const hFile = $('ncHistoryFile').files[0];
+    if (hFile) {
+      const text = await hFile.text();
+      await supabase.from('characters').update({ memories_text: text }).eq('slug', slug);
+    }
+    closeModal('modalCreate');
+    await loadCharacters();
+    switchContact(slug);
+    toast('角色创建成功!');
+  } catch (e) { toast('创建失败: ' + e.message); }
+  btn.textContent = '创建'; btn.disabled = false;
+};
+
+async function loadCharacters() {
+  const { data, error } = await supabase.from('characters').select('*').eq('owner_uid', currentUser.id).order('created_at', { ascending: false });
+  if (error) { console.warn(error); return; }
+  characters = data || [];
+  $('contactCount').textContent = characters.length;
+  renderContactList();
+}
+
+function renderContactList() {
+  const list = $('contactList');
+  list.innerHTML = '';
+  characters.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'contact-item' + (c.slug === activeCharSlug ? ' active' : '');
+    div.innerHTML = `
+      <div class="c-avatar">${c.avatar_url ? `<img src="${c.avatar_url}" onerror="this.parentElement.textContent='${c.name[0]}'">` : c.name[0]}</div>
+      <div class="c-info">
+        <div class="c-name">${escHtml(c.name)}</div>
+        <div class="c-preview">${escHtml(c.description || '')}</div>
+      </div>`;
+    div.onclick = () => switchContact(c.slug);
+    list.appendChild(div);
+  });
+}
+
+async function switchContact(slug) {
+  if (slug === activeCharSlug) return;
+  if (proactiveTimer) { clearInterval(proactiveTimer); proactiveTimer = null; }
+
+  activeCharSlug = slug;
+  messageCache = [];
+  messageQueue = [];
+  aiReplyQueue = [];
+  isProcessingReply = false;
+  clearTimeout(readTimeout);
+  clearTimeout(replyTimeout);
+
+  // Get character data
+  const { data, error } = await supabase.from('characters').select('*').eq('slug', slug).single();
+  if (error || !data) { toast('角色不存在'); return; }
+  activeCharData = data;
+
+  // Update UI
+  document.querySelectorAll('.contact-item').forEach(el => el.classList.remove('active'));
+  const idx = characters.findIndex(c => c.slug === slug);
+  if (idx >= 0) $('contactList').children[idx]?.classList.add('active');
+
+  $('hAvatar').innerHTML = activeCharData.avatar_url ?
+    `<img src="${activeCharData.avatar_url}">` : (activeCharData.name[0] || '😊');
+  $('hName').textContent = activeCharData.name;
+  $('hStatus').textContent = '在线';
+  $('hStatus').classList.remove('typing');
+  $('chatHeader').style.display = 'flex';
+  $('emptyState').style.display = 'none';
+  $('inputArea').classList.remove('hidden');
+  $('messages').innerHTML = '';
+
+  // Hide sidebar on mobile
+  if (window.innerWidth <= 700) $('sidebar').classList.add('hidden-mobile');
+
+  // Load messages
+  await loadMessages(slug);
+  if (messageCache.length === 0) {
+    addSysMsg('开始聊天吧 💕');
+  } else {
+    renderAllMessages();
+    scrollBottom();
+  }
+
+  // Start proactive polling
+  startProactive(slug);
+
+  // Init life engine for this character
+  initLifeEngine(slug);
+}
+
+window.showSidebar = function() { $('sidebar').classList.remove('hidden-mobile'); };
+
+async function loadMessages(slug) {
+  const { data, error } = await supabase.from('messages').select('*').eq('character_slug', slug).order('timestamp', { ascending: true });
+  if (error) { console.warn(error); return; }
+  messageCache = data || [];
+  userMessageCount = messageCache.filter(m => m.role === 'user').length;
+}
+
+function renderAllMessages() {
+  $('messages').innerHTML = '';
+  messageCache.forEach(m => {
+    if (m.role === 'system') addSysMsg(m.content, false);
+    else addMsgBubble(m.content, m.role === 'user' ? 'mine' : 'theirs', m.timestamp, m.quoted, m.sticker);
+  });
+  if (messageCache.length > 0) scrollBottom();
+}
+
+// ===== MESSAGES =====
+function addMsgBubble(text, side, ts, quoted, isSticker) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + side;
+  const time = ts ? new Date(ts).toTimeString().slice(0, 5) : new Date().toTimeString().slice(0, 5);
+  let content = '';
+  if (quoted) content += `<div class="quoted">${escHtml(quoted.slice(0, 50))}</div>`;
+  if (isSticker) content += `<img class="sticker-img" src="${text}" alt="sticker">`;
+  else content += escHtml(text).replace(/\n/g, '<br>');
+  content += `<div class="btime">${time}</div>`;
+
+  const avatarContent = side === 'theirs' ?
+    (activeCharData?.avatar_url ? `<img src="${activeCharData.avatar_url}">` : (activeCharData?.name?.[0] || '😊')) :
+    '👤';
+  const avatarUrl = side === 'theirs' && activeCharData?.avatar_url ?
+    ` style="background-image:url(${activeCharData.avatar_url});background-size:cover"` : '';
+
+  div.innerHTML = `<div class="m-avatar"${avatarUrl}>${!activeCharData?.avatar_url || side === 'mine' ? avatarContent : ''}</div>
+    <div class="bubble">${content}</div>`;
+  $('messages').appendChild(div);
+  scrollBottom();
+}
+
+function addSysMsg(text, animate = true) {
+  const div = document.createElement('div');
+  div.className = 'sys-msg';
+  div.innerHTML = `<span>${text}</span>`;
+  if (animate) div.style.animation = 'msgIn 0.35s ease-out';
+  $('messages').appendChild(div);
+  scrollBottom();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function scrollBottom() {
+  setTimeout(() => { const m = $('messages'); m.scrollTop = m.scrollHeight; }, 50);
+}
+
+// ===== REALISTIC REPLY SYSTEM =====
+// Relaxation time: 偏态分布 60% in 1-5min
+function genRelaxationTime() {
+  const r = Math.random();
+  if (r < 0.60) return (60 + Math.random() * 240) * 1000;      // 1-5 min
+  if (r < 0.85) return (300 + Math.random() * 600) * 1000;     // 5-15 min
+  return (900 + Math.random() * 900) * 1000;                    // 15-30 min
+}
+
+// Message split interval: 3-15 seconds
+function genSplitInterval() { return 3000 + Math.random() * 12000; }
+
+// 10% chance read-but-no-reply
+function shouldIgnore() { return Math.random() < 0.10; }
+function genIgnoreTime() { return (1800 + Math.random() * 5400) * 1000; } // 30min-2h
+
+// Read receipt delay
+function genReadDelay() { return 2000 + Math.random() * 6000; } // 2-8s
+
+// Whether to retract & resend (~8% chance for first msg)
+function shouldRetract() { return Math.random() < 0.08; }
+
+// ===== SEND MESSAGE =====
+window.sendQueuedMessage = function() {
+  const text = $('msgInput').value.trim();
+  if (!text || !activeCharSlug) return;
+  messageQueue.push({ text, ts: Date.now() });
+  $('msgInput').value = '';
+  $('msgInput').style.height = 'auto';
+  // Reset queue timer — if user types more within 8s, merge together
+  clearTimeout(window._queueTimer);
+  window._queueTimer = setTimeout(() => flushMessageQueue(), 8000);
+  // Show queued indicator
+  $('sendBtn').textContent = '✓';
+  setTimeout(() => { $('sendBtn').textContent = '发送'; }, 600);
+};
+
+async function flushMessageQueue() {
+  if (messageQueue.length === 0 || isProcessingReply) return;
+  const queue = [...messageQueue];
+  messageQueue = [];
+
+  // Display all user messages
+  for (const msg of queue) {
+    addMsgBubble(msg.text, 'mine', msg.ts);
+    await saveMsg(activeCharSlug, { role: 'user', content: msg.text, timestamp: msg.ts });
+    messageCache.push({ role: 'user', content: msg.text, timestamp: msg.ts });
+    conversationBuffer.push({ role: 'user', content: msg.text });
+  }
+  userMessageCount += queue.length;
+
+  // Trigger memory extraction
+  if (userMessageCount % 3 === 0) triggerMemoryExtraction();
+
+  // Start reply process
+  processAIReply(queue.map(q => q.text));
+}
+
+// ===== AI REPLY =====
+async function processAIReply(userMessages) {
+  isProcessingReply = true;
+  const combinedMsg = userMessages.join('\n---\n');
+
+  // Show "read" receipt
+  readTimeout = setTimeout(() => {
+    addSysMsg('已读', false);
+  }, genReadDelay());
+
+  // 10% chance: read but not reply right away
+  let relaxTime;
+  if (shouldIgnore()) {
+    relaxTime = genIgnoreTime();
+    setTimeout(() => {
+      const el = document.querySelector('.sys-msg:last-child');
+      if (el && el.textContent === '已读') el.remove();
+    }, relaxTime - 1000);
+  } else {
+    relaxTime = genRelaxationTime();
+  }
+
+  replyTimeout = setTimeout(async () => {
+    // Remove read receipt
+    const receipts = document.querySelectorAll('.sys-msg');
+    receipts.forEach(r => { if (r.textContent === '已读') r.remove(); });
+
+    // Show typing
+    $('hStatus').textContent = '对方正在输入...';
+    $('hStatus').classList.add('typing');
+    const typingEl = document.createElement('div');
+    typingEl.className = 'msg theirs'; typingEl.id = 'typingBubble';
+    typingEl.innerHTML = `<div class="m-avatar">${activeCharData?.name?.[0] || '😊'}</div>
+      <div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+    $('messages').appendChild(typingEl); scrollBottom();
+
+    // Call AI
+    const aiReply = await callAI(combinedMsg);
+    const tb = document.getElementById('typingBubble');
+    if (tb) tb.remove();
+    $('hStatus').classList.remove('typing');
+    $('hStatus').textContent = '在线';
+
+    if (aiReply) {
+      // Split by delimiter
+      const parts = aiReply.split('|||SPLIT|||').map(p => p.trim()).filter(p => p);
+      if (parts.length === 0) parts.push(aiReply.trim());
+
+      // Maybe retract first message
+      let displayParts = [...parts];
+      if (shouldRetract() && displayParts.length >= 2) {
+        // Show first, then "retract" it
+        const first = displayParts.shift();
+        addMsgBubble(first, 'theirs', Date.now());
+        await sleep(2000 + Math.random() * 3000);
+        addSysMsg('对方撤回了一条消息');
+        await sleep(1000 + Math.random() * 2000);
+      }
+
+      // Send parts with intervals
+      for (let i = 0; i < displayParts.length; i++) {
+        await sleep(i === 0 ? genReadDelay() * 0.3 : genSplitInterval());
+        addMsgBubble(displayParts[i], 'theirs', Date.now());
+        await saveMsg(activeCharSlug, { role: 'assistant', content: displayParts[i], timestamp: Date.now() });
+        messageCache.push({ role: 'assistant', content: displayParts[i], timestamp: Date.now() });
+        conversationBuffer.push({ role: 'assistant', content: displayParts[i] });
+      }
+    }
+
+    isProcessingReply = false;
+    // If user queued more while waiting, process them
+    if (messageQueue.length > 0) flushMessageQueue();
+  }, relaxTime);
+}
+
+// ===== AI API CALL =====
+async function callAI(userMsg) {
+  try {
+    // Get API key from Supabase
+    const { data: keyData } = await supabase.from('settings').select('key').eq('id', 'api_key').single();
+    const apiKey = keyData?.key;
+    if (!apiKey) {
+      addSysMsg('⚠️ 请先在设置中配置 DeepSeek API Key');
+      isProcessingReply = false;
+      return localFallback(userMsg);
+    }
+
+    // Build system prompt
+    const sysPrompt = buildSystemPrompt();
+
+    // Build messages
+    const msgs = [{ role: 'system', content: sysPrompt }];
+    // Recent 20 messages for context
+    const recent = conversationBuffer.slice(-20);
+    for (const m of recent) msgs.push({ role: m.role, content: m.content });
+    // Add current user message
+    msgs.push({ role: 'user', content: userMsg + '\n\n[回复指南]\n- 可以回复很短（如"嗯嗯""好哒"）\n- 如果要说的内容较多，用 |||SPLIT||| 分隔成多条短消息\n- 像真人一样自然回复，不要写小作文\n- 如果对方发了多条消息，综合回复' });
+
+    const resp = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({ model: 'deepseek-chat', messages: msgs, temperature: 0.85, max_tokens: 400 })
+    });
+    const data = await resp.json();
+    let reply = data.choices?.[0]?.message?.content?.trim() || '';
+    // Clean up
+    reply = reply.replace(/^["']|["']$/g, '').replace(/[\[\(（][^\]）)]*[\]\)）]/g, '');
+    return reply || localFallback(userMsg);
+  } catch (e) {
+    console.warn('AI error:', e);
+    return localFallback(userMsg);
+  }
+}
+
+function buildSystemPrompt() {
+  const now = new Date();
+  const timeStr = `${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+  let prompt = `当前时间: ${timeStr}\n`;
+
+  // Persona
+  if (activeCharData?.persona_text) {
+    prompt += `\n--- 你的角色设定 ---\n${activeCharData.persona_text.slice(0, 2000)}\n`;
+  }
+  // Memories
+  if (activeCharData?.memories_text) {
+    prompt += `\n--- 你们的共同记忆 ---\n${activeCharData.memories_text.slice(0, 1500)}\n`;
+  }
+  // Life context
+  if (lifeEngineState) {
+    prompt += `\n--- 你现在的状态 ---\n${lifeEngineState}\n`;
+  }
+  // Conversation rules
+  prompt += `\n--- 聊天规则 ---\n
+- 你是一个真实的人，不是AI助手
+- 回复要自然，像真人聊天一样
+- 可以回复得很短："嗯嗯""好哒""哈哈""是的"
+- 不要每次都写很长，真人不会这样
+- 如果要表达多个意思，用 |||SPLIT||| 分成几条短消息
+- 偶尔可以用emoji，但不要每条都用
+- 不要说"作为AI"之类的话
+- 不要用括号描述心理活动`;
+
+  // Emotion by time of day
+  const hour = now.getHours();
+  if (hour < 7) prompt += '\n现在是深夜/凌晨，你有点困，回复简短慵懒';
+  else if (hour < 10) prompt += '\n现在是早上，你刚醒不久，可能还有点迷糊';
+  else if (hour < 13) prompt += '\n现在是上午，你精力不错';
+  else if (hour < 15) prompt += '\n现在是午后，你稍微有点犯困';
+  else if (hour < 18) prompt += '\n现在是下午，你可能在上课或忙';
+  else if (hour < 22) prompt += '\n现在是晚上，你比较放松感性';
+  else prompt += '\n夜已深，你有点累了';
+
+  return prompt;
+}
+
+function localFallback(msg) {
+  const shorts = ['嗯嗯', '好哒', '哈哈', '是的是的', '没错～', '嘿嘿', '好嘟', '真的吗', '对呀对呀'];
+  const meds = ['今天好开心呀～', '我也这么觉得！', '嘿嘿你说得对', '有你真好🥰', '超级喜欢你的', '你怎么这么可爱呀'];
+  const longs = ['今天过得还不错嘿嘿，你呢怎么样呀～', '刚在想你呢你就发消息来了，好巧哦🥰'];
+
+  if (msg.length < 5) return shorts[Math.floor(Math.random() * shorts.length)];
+  if (msg.length < 20) return meds[Math.floor(Math.random() * meds.length)];
+  return longs[Math.floor(Math.random() * longs.length)];
+}
+
+// ===== SAVE MESSAGE =====
+async function saveMsg(slug, data) {
+  await supabase.from('messages').insert({ ...data, character_slug: slug, timestamp: data.timestamp || Date.now() });
+}
+
+// ===== LIFE ENGINE (Client-side) =====
+const LIFE_COURSES = {
+  weekday: ['语文', '数学', '英语', '物理', '电工基础', '电子技术', '电气控制', 'PLC原理', '体育'],
+  saturday: ['数学补习', '英语补习'],
+  sunday: []
+};
+const LIFE_MEALS = {
+  breakfast: ['豆浆油条', '包子', '煎饼果子', '牛奶面包', '鸡蛋灌饼', '饭团', '三明治', '燕麦'],
+  lunch: ['黄焖鸡', '麻辣烫', '盖浇饭', '拉面', '米线', '炒饭', '酸菜鱼', '煲仔饭', '饺子'],
+  dinner: ['火锅', '烧烤', '家常菜', '粥+小菜', '螺蛳粉', '寿司', '轻食沙拉', '麻辣香锅']
+};
+const LIFE_MOODS = [
+  { text: '开心', emoji: '😊', weight: 20 },
+  { text: '平静', emoji: '😌', weight: 15 },
+  { text: '有点累', emoji: '😮‍💨', weight: 12 },
+  { text: '元气满满', emoji: '💪', weight: 10 },
+  { text: '慵懒', emoji: '😴', weight: 10 },
+  { text: '很兴奋', emoji: '🤩', weight: 8 },
+  { text: 'emo了', emoji: '🥺', weight: 8 },
+  { text: '烦躁', emoji: '😤', weight: 5 },
+  { text: '超幸福', emoji: '🥰', weight: 7 },
+  { text: '想你了', emoji: '💕', weight: 15 }
+];
+const LIFE_EVENTS = {
+  study: ['今天考试发挥不错', '作业好多好烦', '今天老师讲了一堂特别有意思的课', '小组讨论大家都很配合', '实验课做成功了！', '被老师表扬了嘿嘿', '今天上课差点睡着', '笔记记得特别整齐'],
+  social: ['和朋友约了周末出去玩', '室友今天做了超好吃的分给我', '朋友圈看到有人官宣了好甜', '闺蜜/兄弟给我发了好笑的段子'],
+  daily: ['食堂今天出了新菜品', '路过花店买了一支向日葵', '小卖部新进了一批零食', '发现了一个好好听的歌单', '洗完澡感觉特别舒服'],
+  mood: ['突然想起上次我们一起……', '翻到之前的聊天记录好开心', '今天特别想你', '天气这么好想出去走走'],
+  miss_you: ['刚看到一对情侣好甜，想到你了', '今天心情不好，想和你说说话', '你怎么还不来找我呀🥺', '好想和你一起吃饭']
+};
+
+function seededRandom(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return ((s * 16807) % 2147483647) / 2147483647;
+}
+
+function weightedPick(items, seed) {
+  const total = items.reduce((s, i) => s + (i.weight || 1), 0);
+  let r = seededRandom(seed) * total;
+  for (const item of items) {
+    r -= (item.weight || 1);
+    if (r <= 0) return item;
+  }
+  return items[items.length - 1];
+}
+
+function initLifeEngine(slug) {
+  const now = new Date();
+  const dateSeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  const dayOfWeek = now.getDay(); // 0=Sun, 1-5=Weekday, 6=Sat
+  const hour = now.getHours();
+
+  let courses;
+  if (dayOfWeek === 0) courses = LIFE_COURSES.sunday;
+  else if (dayOfWeek === 6) courses = LIFE_COURSES.saturday;
+  else courses = LIFE_COURSES.weekday;
+
+  // Pick meals
+  const breakfast = LIFE_MEALS.breakfast[Math.floor(seededRandom(dateSeed + 100) * LIFE_MEALS.breakfast.length)];
+  const lunch = LIFE_MEALS.lunch[Math.floor(seededRandom(dateSeed + 200) * LIFE_MEALS.lunch.length)];
+  const dinner = LIFE_MEALS.dinner[Math.floor(seededRandom(dateSeed + 300) * LIFE_MEALS.dinner.length)];
+
+  // Pick mood
+  const mood = weightedPick(LIFE_MOODS, dateSeed + 400 + hour);
+
+  // Pick 1-3 events
+  const allEvents = [...LIFE_EVENTS.study, ...LIFE_EVENTS.social, ...LIFE_EVENTS.daily, ...LIFE_EVENTS.mood, ...LIFE_EVENTS.miss_you];
+  const numEvents = seededRandom(dateSeed + 500) < 0.5 ? 2 : 1;
+  const events = [];
+  for (let i = 0; i < numEvents; i++) {
+    events.push(allEvents[Math.floor(seededRandom(dateSeed + 600 + i * 100) * allEvents.length)]);
+  }
+
+  // Current activity
+  let activity;
+  if (hour < 7) activity = '在睡觉💤';
+  else if (hour < 8) activity = '刚醒，在刷牙洗脸';
+  else if (hour < 12) activity = courses.length > 0 ? `在上${courses[Math.floor(hour % courses.length)]}课` : '在宿舍';
+  else if (hour < 14) activity = `在吃午饭（${lunch}）`;
+  else if (hour < 17) activity = courses.length > 0 ? `在上${courses[Math.floor((hour + 2) % courses.length)]}课` : '在自习';
+  else if (hour < 19) activity = `在吃晚饭（${dinner}）`;
+  else if (hour < 22) activity = '在宿舍休息/追剧/刷手机';
+  else activity = '准备睡觉了';
+
+  lifeEngineState = `活动: ${activity}
+心情: ${mood.emoji} ${mood.text}
+今天吃了: 早餐${breakfast} / 午餐${lunch} / 晚餐${dinner}
+今日事件: ${events.join(' | ')}
+${Math.random() < 0.4 ? '💭 此刻有点想你' : ''}`;
+
+  // Refresh every hour
+  if (lifeEngineTimer) clearInterval(lifeEngineTimer);
+  lifeEngineTimer = setInterval(() => initLifeEngine(slug), 3600000);
+}
+
+// ===== PROACTIVE MESSAGES =====
+function startProactive(slug) {
+  if (proactiveTimer) clearInterval(proactiveTimer);
+  proactiveTimer = setInterval(async () => {
+    if (isProcessingReply || messageQueue.length > 0) return;
+    const hour = new Date().getHours();
+    if (hour >= 1 && hour <= 6) return; // Sleep time
+
+    // 35% chance when active
+    if (Math.random() < 0.35) {
+      const proactives = [
+        '今天食堂的饭好难吃😣', '刚上完课好累呀～', '你在干嘛呀',
+        '刚洗完澡好舒服', '看到一只超可爱的小猫🐱', '今天天气好好呀',
+        '刚刷到一个好笑的视频哈哈', '突然好想吃火锅', '你在忙吗～',
+        '刚睡醒🥱', '今天被老师表扬了嘿嘿'
+      ];
+      const msg = proactives[Math.floor(Math.random() * proactives.length)];
+      addMsgBubble(msg, 'theirs', Date.now());
+      await saveMsg(slug, { role: 'assistant', content: msg, timestamp: Date.now(), proactive: true });
+      messageCache.push({ role: 'assistant', content: msg, timestamp: Date.now(), proactive: true });
+    }
+  }, 60000 + Math.random() * 120000); // 1-3 min check interval
+}
+
+// ===== MEMORY EXTRACTION =====
+async function triggerMemoryExtraction() {
+  if (isExtracting || !activeCharSlug) return;
+  isExtracting = true;
+  try {
+    const recentMsgs = conversationBuffer.slice(-20);
+    const userMsgs = recentMsgs.filter(m => m.role === 'user');
+    if (userMsgs.length < 4) { isExtracting = false; return; }
+
+    const { data: keyData2 } = await supabase.from('settings').select('key').eq('id', 'api_key').single();
+    const apiKey = keyData2?.key;
+    if (!apiKey) { isExtracting = false; return; }
+
+    const existingMemories = activeCharData?.memories_text || '';
+    const conversation = recentMsgs.map(m => `${m.role === 'user' ? '对方' : activeCharData?.name}: ${m.content}`).join('\n');
+
+    const resp = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model: 'deepseek-chat', temperature: 0.3, max_tokens: 500,
+        messages: [{
+          role: 'system',
+          content: `你是一个记忆提取助手。分析以下对话，提取新的信息。\n现有记忆:\n${existingMemories.slice(0, 1000)}\n\n如果没有新信息，回复: NO_NEW_INFO\n如果有新发现，用以下格式:\n=== NEW_MEMORIES ===\n[新发现的内容，1-3条]`
+        }, { role: 'user', content: conversation }]
+      })
+    });
+    const data = await resp.json();
+    const result = data.choices?.[0]?.message?.content || '';
+    if (result.includes('=== NEW_MEMORIES ===')) {
+      const newMem = result.split('=== NEW_MEMORIES ===')[1]?.trim();
+      if (newMem) {
+        const updated = (existingMemories + '\n\n' + newMem).trim();
+        await supabase.from('characters').update({
+          memories_text: updated,
+          updated_at: new Date().toISOString()
+        }).eq('slug', activeCharSlug);
+        if (activeCharData) activeCharData.memories_text = updated;
+      }
+    }
+  } catch (e) { /* silent */ }
+  isExtracting = false;
+}
+
+// ===== IMPORT =====
+window.toggleImportMenu = function(e) {
+  if (e) e.stopPropagation();
+  $('importMenu').classList.toggle('show');
+};
+document.addEventListener('click', () => $('importMenu').classList.remove('show'));
+
+window.showImport = function(action) {
+  if (!activeCharSlug) { toast('请先选择一个角色'); return; }
+  currentImportAction = action;
+  currentImportFile = null;
+  $('importFileInput').value = '';
+  $('importDrop').textContent = '点击选择文件';
+  $('importConfirmBtn').style.display = 'none';
+  $('importStatus').style.display = 'none';
+  const titles = { persona: '📄 导入人设', history: '💬 导入聊天记录', avatar: '🖼 导入头像' };
+  const hints = { persona: '选择 .md 或 .txt 人设文件', history: '选择 .txt 或 .json 聊天记录', avatar: '选择头像图片' };
+  $('importTitle').textContent = titles[action];
+  $('importHint').textContent = hints[action];
+  $('importFileInput').accept = action === 'avatar' ? 'image/*' : '.md,.txt,.json';
+  $('importMenu').classList.remove('show');
+  openModal('modalImport');
+};
+
+window.onImportFilePicked = function() {
+  const f = $('importFileInput').files[0];
+  if (!f) return;
+  currentImportFile = f;
+  $('importDrop').textContent = '✅ ' + f.name + ' (' + (f.size / 1024).toFixed(1) + ' KB)';
+  $('importConfirmBtn').style.display = '';
+  $('importStatus').style.display = 'block';
+  $('importStatus').textContent = currentImportAction === 'avatar' ? '🖼 图片已选择' : '📄 文件已选择';
+};
+
+window.confirmImport = async function() {
+  if (!currentImportFile || !activeCharSlug) return;
+  const btn = $('importConfirmBtn');
+  btn.textContent = '导入中...'; btn.disabled = true;
+  try {
+    if (currentImportAction === 'avatar') {
+      const path = `avatars/${activeCharSlug}/${Date.now()}`;
+      const { data: uploadData, error: uploadErr } = await supabase.storage.from('avatars').upload(path, currentImportFile);
+      if (uploadErr) throw uploadErr;
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path);
+      const url = urlData.publicUrl;
+      await supabase.from('characters').update({ avatar_url: url }).eq('slug', activeCharSlug);
+      $('hAvatar').innerHTML = `<img src="${url}">`;
+      toast('头像已更新!');
+    } else if (currentImportAction === 'persona') {
+      const text = await currentImportFile.text();
+      await supabase.from('characters').update({ persona_text: text }).eq('slug', activeCharSlug);
+      if (activeCharData) activeCharData.persona_text = text;
+      toast('人设已导入!');
+    } else if (currentImportAction === 'history') {
+      const text = await currentImportFile.text();
+      const current = activeCharData?.memories_text || '';
+      await supabase.from('characters').update({ memories_text: (current + '\n\n' + text).trim() }).eq('slug', activeCharSlug);
+      if (activeCharData) activeCharData.memories_text = (current + '\n\n' + text).trim();
+      toast('聊天记录已导入!');
+    }
+    closeModal('modalImport');
+  } catch (e) { toast('导入失败: ' + e.message); }
+  btn.textContent = '导入'; btn.disabled = false;
+};
+
+// ===== STICKERS =====
+const DEFAULT_STICKERS = ['🥺💕','😭✨','💗🥰','😋🤭','😌💖','🫶💓','🥹🫣','😤😣','😊💝','💕✨','🥺🥺','😭😭','🐟💕','🌷🥺','💗🫶','🌟🥰','🍰😋','🐻💕','🌸✨','🌈💕','🦋💗','☕️🥺','🎀💕','💫🥹'];
+
+function buildStickerPanel() {
+  const panel = $('stickerPanel');
+  panel.innerHTML = '';
+  // Default emoji stickers
+  DEFAULT_STICKERS.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'sticker-item';
+    div.textContent = s;
+    div.onclick = () => sendSticker(s, false);
+    panel.appendChild(div);
+  });
+  // Custom image stickers
+  customStickers.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'sticker-item';
+    div.innerHTML = `<img src="${s.url}" alt="${s.name}">`;
+    div.onclick = () => sendSticker(s.url, true);
+    panel.appendChild(div);
+  });
+  // Add button
+  const addBtn = document.createElement('div');
+  addBtn.className = 'sticker-item add';
+  addBtn.textContent = '+';
+  addBtn.onclick = () => document.getElementById('stickerUpload').click();
+  panel.appendChild(addBtn);
+}
+
+window.toggleStickerPanel = function() {
+  $('stickerPanel').classList.toggle('show');
+  $('stickerToggle').textContent = $('stickerPanel').classList.contains('show') ? '⌨️' : '😊';
+};
+
+async function sendSticker(content, isImage) {
+  if (!activeCharSlug) return;
+  addMsgBubble(content, 'mine', Date.now(), null, isImage);
+  await saveMsg(activeCharSlug, { role: 'user', content: isImage ? content : '[表情] ' + content, timestamp: Date.now(), sticker: isImage });
+  messageCache.push({ role: 'user', content: isImage ? content : '[表情] ' + content, timestamp: Date.now(), sticker: isImage });
+  $('stickerPanel').classList.remove('show');
+  $('stickerToggle').textContent = '😊';
+  // Trigger AI reply
+  processAIReply(['[表情]']);
+}
+
+// ===== SETTINGS =====
+window.openSettings = function() {
+  openModal('modalSettings');
+  // Load current API key
+  supabase.from('settings').select('key').eq('id', 'api_key').single().then(({ data }) => {
+    if (data) $('settingsApiKey').value = data.key;
+  }).catch(() => {});
+};
+
+window.saveSettings = async function() {
+  const key = $('settingsApiKey').value.trim();
+  if (key) {
+    await supabase.from('settings').upsert({ id: 'api_key', key });
+  }
+  // Upload stickers
+  const files = $('stickerUpload').files;
+  if (files.length > 0) {
+    for (const f of files) {
+      const path = `stickers/${currentUser.id}/${Date.now()}_${f.name}`;
+      await supabase.storage.from('stickers').upload(path, f);
+      const { data: urlData } = supabase.storage.from('stickers').getPublicUrl(path);
+      customStickers.push({ name: f.name, url: urlData.publicUrl });
+    }
+    buildStickerPanel();
+    toast('表情包已上传!');
+  }
+  closeModal('modalSettings');
+  toast('设置已保存!');
+};
+
+// ===== UTILS =====
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ===== INPUT HANDLING =====
+$('msgInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendQueuedMessage();
+  }
+});
+$('msgInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+});
+
+// ===== AUTH STATE LISTENER =====
+supabase.auth.onAuthStateChange(async (event, session) => {
+  if (session?.user) {
+    currentUser = session.user;
+    $('authPage').style.display = 'none';
+    $('appPage').classList.add('show');
+    $('sidebarUserName').textContent = session.user.email?.split('@')[0] || '我';
+    await loadCharacters();
+    await loadCustomStickers();
+    buildStickerPanel();
+    if (characters.length > 0) {
+      await switchContact(characters[0].slug);
+    }
+  } else {
+    currentUser = null;
+    $('authPage').style.display = '';
+    $('appPage').classList.remove('show');
+  }
+});
+
+async function loadCustomStickers() {
+  if (!currentUser) return;
+  try {
+    const { data } = await supabase.storage.from('stickers').list(currentUser.id);
+    customStickers = [];
+    if (data) {
+      for (const f of data) {
+        const { data: urlData } = supabase.storage.from('stickers').getPublicUrl(`${currentUser.id}/${f.name}`);
+        customStickers.push({ name: f.name, url: urlData.publicUrl });
+      }
+    }
+  } catch (e) {}
+}
+
+// Listen for sticker upload in settings
+$('stickerUpload').addEventListener('change', function() {
+  if (this.files.length > 0) {
+    toast(`已选择 ${this.files.length} 个表情包文件，点击保存生效`);
+  }
+});
+
+console.log('💕 PersonaForge Web v3 ready');
+console.log('Features: Relaxation time | Message merge | Split reply | Short reply | Read receipt | Read-but-no-reply | Retract | Proactive | Life engine | Memory extraction | Stickers');
+</script>
+</body>
+</html>
